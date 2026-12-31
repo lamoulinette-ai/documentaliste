@@ -116,6 +116,14 @@ def raretes(cnx: object, termes: list[str], total: int) -> dict[str, float]:
     return {terme: rarete(passages, total) for terme, passages in lignes}
 
 
+def pages_du_sigle(cnx: object, document: str, sigle: str) -> list[str]:
+    """Texte des pages d'un document qui portent ce sigle."""
+    lignes = cnx.execute(  # type: ignore[attr-defined]
+        "SELECT texte FROM page WHERE document = %s AND strpos(texte, %s) > 0", (document, sigle)
+    ).fetchall()
+    return [texte for (texte,) in lignes]
+
+
 def _forme(vecteur) -> str:  # noqa: ANN001
     return "[" + ",".join(f"{v:.6f}" for v in vecteur) + "]"
 

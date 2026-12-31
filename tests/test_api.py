@@ -260,6 +260,26 @@ class TestControles:
         assert rendue.issue == "refus" and not rendue.affirmations
         assert len(rendue.defauts) == 1 and rendue.passages
 
+    def test_un_sigle_mal_developpe_retire_l_affirmation(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        from documentaliste.api import service
+
+        monkeypatch.setattr(
+            service,
+            "definitions_des_sigles",
+            lambda produite, passages: {("has_1", "RT"): {("radiographie", "thorax")}},
+        )
+        rendue = self._repondre(
+            tmp_path,
+            monkeypatch,
+            "reponse",
+            "La radiothérapie (RT) n'est pas indiquée.",
+            "La RT n'est pas indiquée.",
+        )
+        assert not rendue.affirmations
+        assert "autre sens à « RT »" in rendue.defauts[0].motif
+
     def test_une_absence_non_prouvee_devient_un_refus(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:

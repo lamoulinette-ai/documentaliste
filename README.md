@@ -71,8 +71,8 @@ Les 5 questions refusées à tort le sont faute d'avoir retrouvé le bon passage
 
 Les contrôles sont mécaniques. Un constat d'absence n'est rendu que si l'extrait cité l'énonce
 et porte sur le sujet de la question. Une affirmation est retirée si son extrait n'existe pas,
-s'il ne porte pas la quantité annoncée, ou s'il ignore un terme distinctif de la question qu'elle
-reprend. En contrepartie, certains constats justes deviennent des refus.
+s'il ne porte pas la quantité annoncée, s'il ignore un terme distinctif de la question qu'elle
+reprend, ou si elle développe un sigle autrement que le document cité. En contrepartie, certains constats justes deviennent des refus.
 
 Ce qui n'est pas traité : l'ancienneté des sources. Une recommandation de 2004 peut être rendue
 comme actuelle.

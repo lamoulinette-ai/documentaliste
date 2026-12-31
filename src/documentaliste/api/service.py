@@ -19,13 +19,20 @@ from documentaliste.api.schemas import (
     Reponse,
 )
 from documentaliste.db.pool import connexion
-from documentaliste.db.recherche import chercher, documents, raretes, statistiques
+from documentaliste.db.recherche import (
+    chercher,
+    documents,
+    pages_du_sigle,
+    raretes,
+    statistiques,
+)
 from documentaliste.encodage import encoder
 from documentaliste.probes import absence
-from documentaliste.probes.controle import retirer_les_fautives, verifier
+from documentaliste.probes.controle import Definitions, retirer_les_fautives, verifier
 from documentaliste.probes.lexical import normaliser
 from documentaliste.probes.mistral import MODELE, MistralIndisponible, completer_json
 from documentaliste.probes.reponse import CONSIGNE, PASSAGES, SCHEMA, composer, lire
+from documentaliste.probes.sigles import definitions, developpements
 
 #: Motif rendu quand le plafond de dépense est atteint. Explicite plutôt que muet : un
 #: utilisateur doit pouvoir distinguer « le système ne sait pas » de « le service est bridé ».
@@ -104,13 +111,31 @@ def raretes_de(question: str) -> dict[str, float]:
         return raretes(cnx, normaliser(question), total)
 
 
+def definitions_des_sigles(produite, passages: list) -> Definitions:  # noqa: ANN001
+    """Sens que chaque document cité donne aux sigles développés dans la réponse."""
+    demandes = {
+        (passages[a.extrait - 1].document, sigle)
+        for a in produite.affirmations
+        if 1 <= a.extrait <= len(passages)
+        for sigle, _ in developpements(a.texte)
+    }
+    if not demandes:
+        return {}
+    with connexion() as cnx:
+        return {
+            (document, sigle): definitions(pages_du_sigle(cnx, document, sigle), sigle)
+            for document, sigle in demandes
+        }
+
+
 def controler(produite, passages: list) -> tuple:  # noqa: ANN001
     """Réponse réduite à ce que les contrôles laissent tenir, et défauts relevés."""
     if produite.a_refuse:
         return produite, []
     poids = raretes_de(produite.question)
-    defauts = verifier(produite, passages, poids)
-    reponse = retirer_les_fautives(produite, passages, poids)
+    sens = definitions_des_sigles(produite, passages)
+    defauts = verifier(produite, passages, poids, sens)
+    reponse = retirer_les_fautives(produite, passages, poids, sens)
     return absence.controler(reponse, passages, poids), defauts
 
 
