@@ -197,3 +197,55 @@ class TestCitation:
 
         (rendu,) = _rendus([_Passage("orphelin", 1, "t")], {})
         assert rendu.titre == "" and rendu.url == "" and rendu.document == "orphelin"
+
+
+class TestControles:
+    """Ce que les contrôles retirent n'atteint jamais l'utilisateur."""
+
+    def _repondre(self, dossier: Path, monkeypatch: pytest.MonkeyPatch, *produit: str):
+        from documentaliste.api import service
+
+        nature, texte, extrait = produit
+        brut = {
+            "nature": nature,
+            "refus": "",
+            "affirmations": [{"texte": texte, "extrait": 1}],
+        }
+        passages = [_Passage("has_1", 1, extrait)]
+        monkeypatch.setattr(service, "rechercher", lambda q, k=10: (passages, {}))
+        monkeypatch.setattr(service, "completer_json", lambda *a: (brut, 0))
+        monkeypatch.setattr(service, "raretes_de", lambda q: {"lithium": 9.0, "migraine": 8.0})
+        return service.repondre("Lithium dans la migraine ?", Budget(dossier))
+
+    def test_une_quantite_absente_retire_l_affirmation(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        rendue = self._repondre(
+            tmp_path, monkeypatch, "reponse", "La dose est de 850 mg.", "La dose est de 500 mg."
+        )
+        assert rendue.issue == "refus" and not rendue.affirmations
+        assert len(rendue.defauts) == 1 and rendue.passages
+
+    def test_une_absence_non_prouvee_devient_un_refus(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        rendue = self._repondre(
+            tmp_path,
+            monkeypatch,
+            "constat_absence",
+            "Il n'existe pas de donnée sur le lithium.",
+            "Épilepsies : aucune étude disponible.",
+        )
+        assert rendue.issue == "refus" and not rendue.affirmations
+
+    def test_une_absence_prouvee_est_rendue(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        rendue = self._repondre(
+            tmp_path,
+            monkeypatch,
+            "constat_absence",
+            "Il n'existe pas de donnée sur le lithium.",
+            "Lithium et migraine : aucune étude disponible.",
+        )
+        assert rendue.issue == "constat_absence"

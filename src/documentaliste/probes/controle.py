@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import re
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 #: Origines du jeu négatif. Un lot qui n'en couvre pas une doit le dire : les trois testent
@@ -128,6 +128,16 @@ def verifier(reponse, passages: list) -> list[Defaut]:  # noqa: ANN001
                 )
             )
     return defauts
+
+
+def retirer_les_fautives(reponse, passages: list):  # noqa: ANN001, ANN201
+    """Réponse privée des affirmations qui portent un défaut prouvable."""
+    saines = tuple(
+        affirmation
+        for affirmation in reponse.affirmations
+        if not verifier(replace(reponse, affirmations=(affirmation,)), passages)
+    )
+    return replace(reponse, affirmations=saines)
 
 
 def _part(compte: int, total: int) -> str:
