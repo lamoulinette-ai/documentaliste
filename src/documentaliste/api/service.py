@@ -104,12 +104,14 @@ def raretes_de(question: str) -> dict[str, float]:
         return raretes(cnx, normaliser(question), total)
 
 
-def controler(reponse, passages: list):  # noqa: ANN001, ANN201
-    """Réponse réduite à ce que les contrôles mécaniques laissent tenir."""
-    reponse = retirer_les_fautives(reponse, passages)
-    if not reponse.a_constate_une_absence:
-        return reponse
-    return absence.controler(reponse, passages, raretes_de(reponse.question))
+def controler(produite, passages: list) -> tuple:  # noqa: ANN001
+    """Réponse réduite à ce que les contrôles laissent tenir, et défauts relevés."""
+    if produite.a_refuse:
+        return produite, []
+    poids = raretes_de(produite.question)
+    defauts = verifier(produite, passages, poids)
+    reponse = retirer_les_fautives(produite, passages, poids)
+    return absence.controler(reponse, passages, poids), defauts
 
 
 def repondre(question: str, budget: Budget) -> Reponse:
@@ -145,7 +147,7 @@ def repondre(question: str, budget: Budget) -> Reponse:
     budget.compter()
 
     produite = lire(question, brut)
-    reponse = controler(produite, passages)
+    reponse, defauts = controler(produite, passages)
     rendue = Reponse(
         question=question,
         issue=reponse.issue,
@@ -155,8 +157,7 @@ def repondre(question: str, budget: Budget) -> Reponse:
         ],
         passages=rendus,
         defauts=[
-            DefautRendu(affirmation=d.affirmation, motif=d.motif, piece=d.piece)
-            for d in verifier(produite, passages)
+            DefautRendu(affirmation=d.affirmation, motif=d.motif, piece=d.piece) for d in defauts
         ],
     )
     budget.ecrire(question, rendue.model_dump())

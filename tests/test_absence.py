@@ -11,9 +11,9 @@ from documentaliste.probes.absence import (
     controler,
     enonce_une_absence,
     parle_des_extraits,
-    porte_sur_le_sujet,
 )
 from documentaliste.probes.reponse import Affirmation, Reponse
+from documentaliste.probes.sujet import porte_sur_le_sujet
 
 QUESTION = "Quelle place pour la cryothérapie corps entier dans la polyarthrite rhumatoïde ?"
 RARETES = {
