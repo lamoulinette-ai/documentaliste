@@ -58,6 +58,20 @@ Aucune des trois n'est la vérité. Publier la dernière seule inviterait à la 
 exiger un raisonnement, là où nos questions sont tirées des documents qu'elles doivent
 retrouver. **Les deux bornes voyagent donc ensemble, partout où l'une est citée.**
 
+### Ce qu'il refuse
+
+Mesuré sur 25 questions neuves, construites pour rester sans réponse dans le corpus : le
+système en refuse **23**. Sans contrôle automatique, le modèle seul en refusait 10. À cet
+effectif, l'intervalle de confiance à 95 % va de 75 à 98 %.
+
+Le contrôle est mécanique. Un constat d'absence n'est rendu que si l'extrait cité l'énonce et
+porte sur le sujet de la question ; une affirmation dont la citation ou la quantité est fausse
+est retirée. Sur ces 25 questions et 15 autres, deux constats d'absence ont été rendus, dont un
+à tort. En contrepartie, certains constats justes deviennent des refus.
+
+Ces questions croisent deux sujets sans lien entre eux. Des questions de soignants, plus
+proches du corpus, seraient plus difficiles.
+
 ## Architecture
 
 ```

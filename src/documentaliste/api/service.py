@@ -45,7 +45,7 @@ def _degrader(question: str, rendus: list[PassageRendu], motif: str) -> Reponse:
     panne du fournisseur : sans cela, une erreur de configuration ressemble trait pour
     trait à un fonctionnement nominal en fin de budget.
     """
-    journal.warning("rédaction non produite (%s) — question : %s", motif, question)
+    journal.warning("rédaction non produite (%s)", motif)
     return Reponse(
         question=question,
         issue="refus",
@@ -122,7 +122,7 @@ def repondre(question: str, budget: Budget) -> Reponse:
         # Journalisé comme les autres chemins : une question servie par le cache ne coûte
         # rien et ne produit aucune trace, ce qui donne l'impression que rien ne s'est
         # passé. Le compteur d'appels n'ayant pas bougé, c'est même le comportement voulu.
-        journal.info("servie par le cache — question : %s", question)
+        journal.info("servie par le cache")
         return Reponse(**connu)
 
     passages, metadonnees = rechercher(question)

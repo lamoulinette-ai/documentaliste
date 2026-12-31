@@ -17,10 +17,15 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import os
 import re
+import threading
+import time
 import unicodedata
 from pathlib import Path
+
+journal = logging.getLogger("documentaliste")
 
 #: Plafond par défaut, en appels au modèle. Choisi contre un budget réel : à l'ordre de
 #: grandeur de 0,0009 $ la question sur `mistral-small`, 200 appels tiennent sous 20 cents.
@@ -28,6 +33,11 @@ PLAFOND_DEFAUT = 200
 
 #: Version des règles qui produisent une réponse. L'incrémenter périme tout le cache.
 VERSION_DES_REPONSES = 2
+
+#: Jours pendant lesquels une question et sa réponse restent en cache.
+CONSERVATION_DEFAUT = 30
+
+_JOUR = 86400.0
 
 _ESPACES = re.compile(r"\s+")
 
@@ -127,3 +137,24 @@ class Budget:
             )
         except OSError:  # pragma: no cover - dépend du système de fichiers
             pass
+
+    def purger(self, jours: int) -> int:
+        """Supprime les réponses gardées depuis plus de `jours`. Rend leur nombre."""
+        limite = time.time() - jours * _JOUR
+        supprimees = 0
+        for fichier in self.dossier.glob("*.json"):
+            try:
+                if fichier.stat().st_mtime < limite:
+                    fichier.unlink()
+                    supprimees += 1
+            except OSError:
+                journal.exception("réponse en cache non supprimée")
+        return supprimees
+
+
+def purger_en_continu(budget: Budget, stop: threading.Event, jours: int) -> None:
+    """Purge le cache au démarrage, puis une fois par jour."""
+    while not stop.is_set():
+        journal.info("cache : %d réponse(s) périmée(s) supprimée(s)", budget.purger(jours))
+        if stop.wait(_JOUR):
+            return

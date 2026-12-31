@@ -14,6 +14,8 @@ La seconde est celle qui se casserait en silence : un refus renvoyé sans passag
 
 from __future__ import annotations
 
+import os
+import time
 from pathlib import Path
 
 import pytest
@@ -197,6 +199,38 @@ class TestCitation:
 
         (rendu,) = _rendus([_Passage("orphelin", 1, "t")], {})
         assert rendu.titre == "" and rendu.url == "" and rendu.document == "orphelin"
+
+
+class TestConservation:
+    """Une question de visiteur ne reste ni dans le cache au-delà du délai, ni au journal."""
+
+    def test_une_reponse_ancienne_est_supprimee(self, tmp_path: Path) -> None:
+        budget = Budget(tmp_path)
+        budget.ecrire("ancienne ?", {"question": "ancienne ?"})
+        budget.ecrire("récente ?", {"question": "récente ?"})
+        date = time.time() - 31 * 86400
+        os.utime(tmp_path / f"{cle('ancienne ?')}.json", (date, date))
+        assert budget.purger(30) == 1
+        assert budget.lire("ancienne ?") is None and budget.lire("récente ?") is not None
+
+    def test_la_purge_garde_le_compteur(self, tmp_path: Path) -> None:
+        budget = Budget(tmp_path)
+        budget.compter()
+        budget.purger(0)
+        assert budget.appels == 1
+
+    def test_la_question_n_est_pas_journalisee(
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        from documentaliste.api import service
+
+        monkeypatch.setattr(service, "rechercher", lambda q, k=10: ([], {}))
+        with caplog.at_level("INFO"):
+            service.repondre("Question très reconnaissable ?", Budget(tmp_path, plafond=0))
+        assert caplog.records and "reconnaissable" not in caplog.text
 
 
 class TestControles:
