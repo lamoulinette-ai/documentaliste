@@ -22,6 +22,7 @@ from collections import Counter
 from dataclasses import dataclass, replace
 from pathlib import Path
 
+from documentaliste.probes.sigles import developpements, mal_developpe
 from documentaliste.probes.sujet import termes_greffes
 
 #: Origines du jeu négatif. Un lot qui n'en couvre pas une doit le dire : les trois testent
@@ -117,12 +118,20 @@ class Defaut:
     piece: str = ""
 
 
-def verifier(  # noqa: ANN001
-    reponse, passages: list, raretes: dict[str, float] | None = None
-) -> list[Defaut]:
-    """Défauts prouvables sans modèle : citation hors périmètre, quantité ou sujet absent.
+#: Formes longues d'un sigle dans un document, par `(document, sigle)`.
+Definitions = dict[tuple[str, str], set[tuple[str, ...]]]
 
-    Le sujet n'est contrôlé que si les raretés des termes de la question sont fournies.
+
+def verifier(  # noqa: ANN001
+    reponse,
+    passages: list,
+    raretes: dict[str, float] | None = None,
+    definitions: Definitions | None = None,
+) -> list[Defaut]:
+    """Défauts prouvables sans modèle : citation, quantité, sujet ou sigle démenti par la source.
+
+    Le sujet n'est contrôlé que si les raretés des termes de la question sont fournies, les
+    sigles que si leurs définitions dans les documents cités le sont.
     """
     defauts = []
     for affirmation in reponse.affirmations:
@@ -152,6 +161,17 @@ def verifier(  # noqa: ANN001
                     ancrer(source.texte, affirmation.texte),
                 )
             )
+        for sigle, avant in developpements(affirmation.texte) if definitions else ():
+            formes = definitions.get((source.document, sigle), set())
+            if mal_developpe(sigle, avant, formes):
+                defauts.append(
+                    Defaut(
+                        reponse.question,
+                        affirmation.texte,
+                        f"Phrase retirée : le document cité donne un autre sens à « {sigle} »",
+                        ancrer(source.texte, affirmation.texte),
+                    )
+                )
         if raretes is None:
             continue
         greffes = termes_greffes(affirmation.texte, source.texte, reponse.question, raretes)
@@ -169,13 +189,18 @@ def verifier(  # noqa: ANN001
 
 
 def retirer_les_fautives(  # noqa: ANN001, ANN201
-    reponse, passages: list, raretes: dict[str, float] | None = None
+    reponse,
+    passages: list,
+    raretes: dict[str, float] | None = None,
+    definitions: Definitions | None = None,
 ):
     """Réponse privée des affirmations qui portent un défaut prouvable."""
     saines = tuple(
         affirmation
         for affirmation in reponse.affirmations
-        if not verifier(replace(reponse, affirmations=(affirmation,)), passages, raretes)
+        if not verifier(
+            replace(reponse, affirmations=(affirmation,)), passages, raretes, definitions
+        )
     )
     return replace(reponse, affirmations=saines)
 
