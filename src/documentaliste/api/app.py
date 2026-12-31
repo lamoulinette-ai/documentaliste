@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import logging
 import os
+import threading
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
@@ -16,7 +17,7 @@ from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from slowapi.util import get_remote_address
 
-from documentaliste.api.budget import Budget
+from documentaliste.api.budget import CONSERVATION_DEFAUT, Budget, purger_en_continu
 from documentaliste.api.schemas import Demande, Perimetre, Reponse
 from documentaliste.api.service import moteur, repondre
 from documentaliste.encodage import MODELE, charger_modele
@@ -118,7 +119,13 @@ async def cycle(_app: FastAPI):  # noqa: ANN201
             "et chaque question repassera par le modèle",
             budget.dossier,
         )
+    stop = threading.Event()
+    if CONSERVATION > 0:
+        threading.Thread(
+            target=purger_en_continu, args=(budget, stop, CONSERVATION), daemon=True
+        ).start()
     yield
+    stop.set()
 
 
 app = FastAPI(title="Documentaliste HAS", docs_url=None, redoc_url=None, lifespan=cycle)
@@ -150,6 +157,9 @@ app.add_middleware(
 
 #: Construit une fois : le dossier de cache et le compteur sont partagés par les requêtes.
 budget = Budget.depuis_l_environnement()
+
+#: Jours de conservation des questions en cache ; 0 désactive la purge.
+CONSERVATION = int(os.environ.get("DOCUMENTALISTE_CONSERVATION_JOURS", CONSERVATION_DEFAUT))
 
 #: Fenêtre du limiteur, lue dans l'environnement pour ne pas figer un choix d'exploitation.
 CADENCE = (
