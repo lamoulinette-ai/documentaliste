@@ -19,9 +19,11 @@ from documentaliste.api.schemas import (
     Reponse,
 )
 from documentaliste.db.pool import connexion
-from documentaliste.db.recherche import chercher, documents
+from documentaliste.db.recherche import chercher, documents, raretes, statistiques
 from documentaliste.encodage import encoder
-from documentaliste.probes.controle import verifier
+from documentaliste.probes import absence
+from documentaliste.probes.controle import retirer_les_fautives, verifier
+from documentaliste.probes.lexical import normaliser
 from documentaliste.probes.mistral import MODELE, MistralIndisponible, completer_json
 from documentaliste.probes.reponse import CONSIGNE, PASSAGES, SCHEMA, composer, lire
 
@@ -95,6 +97,21 @@ def rechercher(question: str, k: int = PASSAGES) -> tuple[list, dict[str, dict[s
         return passages, documents(cnx, [p.document for p in passages])
 
 
+def raretes_de(question: str) -> dict[str, float]:
+    """Rareté, dans le corpus entier, de chaque terme de la question."""
+    with connexion() as cnx:
+        total, _ = statistiques(cnx)
+        return raretes(cnx, normaliser(question), total)
+
+
+def controler(reponse, passages: list):  # noqa: ANN001, ANN201
+    """Réponse réduite à ce que les contrôles mécaniques laissent tenir."""
+    reponse = retirer_les_fautives(reponse, passages)
+    if not reponse.a_constate_une_absence:
+        return reponse
+    return absence.controler(reponse, passages, raretes_de(reponse.question))
+
+
 def repondre(question: str, budget: Budget) -> Reponse:
     """La réponse complète : recherche, puis rédaction si le budget le permet.
 
@@ -127,7 +144,8 @@ def repondre(question: str, budget: Budget) -> Reponse:
         return _degrader(question, rendus, f"appel au modèle impossible — {erreur}")
     budget.compter()
 
-    reponse = lire(question, brut)
+    produite = lire(question, brut)
+    reponse = controler(produite, passages)
     rendue = Reponse(
         question=question,
         issue=reponse.issue,
@@ -138,16 +156,18 @@ def repondre(question: str, budget: Budget) -> Reponse:
         passages=rendus,
         defauts=[
             DefautRendu(affirmation=d.affirmation, motif=d.motif, piece=d.piece)
-            for d in verifier(reponse, passages)
+            for d in verifier(produite, passages)
         ],
     )
     budget.ecrire(question, rendue.model_dump())
     # Le chemin nominal se journalise aussi : sans cette ligne, « le modèle a répondu par un
     # refus » et « le modèle n'a pas été appelé » se ressemblent vus de l'écran.
     journal.info(
-        "issue=%s affirmations=%d defauts=%d appels=%d/%d",
+        "issue=%s (produite : %s) affirmations=%d/%d defauts=%d appels=%d/%d",
         rendue.issue,
+        produite.issue,
         len(rendue.affirmations),
+        len(produite.affirmations),
         len(rendue.defauts),
         budget.appels,
         budget.plafond,

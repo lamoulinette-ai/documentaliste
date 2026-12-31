@@ -26,6 +26,9 @@ from pathlib import Path
 #: grandeur de 0,0009 $ la question sur `mistral-small`, 200 appels tiennent sous 20 cents.
 PLAFOND_DEFAUT = 200
 
+#: Version des règles qui produisent une réponse. L'incrémenter périme tout le cache.
+VERSION_DES_REPONSES = 2
+
 _ESPACES = re.compile(r"\s+")
 
 
@@ -46,7 +49,8 @@ def cle(question: str) -> str:
     Le texte servirait de nom de fichier lisible, et écrirait les questions des visiteurs
     en clair sur le disque du serveur. Une empreinte suffit à retrouver l'entrée.
     """
-    return hashlib.sha256(normaliser(question).encode()).hexdigest()[:32]
+    versionnee = f"{VERSION_DES_REPONSES}:{normaliser(question)}"
+    return hashlib.sha256(versionnee.encode()).hexdigest()[:32]
 
 
 class Budget:
