@@ -9,25 +9,7 @@ from __future__ import annotations
 import re
 from dataclasses import replace
 
-from documentaliste.probes.lexical import normaliser
-
-#: Nombre de termes de la question, les plus rares du corpus, qui en désignent le sujet.
-TERMES_DU_SUJET = 3
-
-#: Termes du sujet que l'extrait doit porter.
-TERMES_EXIGES = 2
-
-#: Longueur du préfixe sur lequel deux formes d'un même mot sont rapprochées.
-PREFIXE = 6
-
-#: Mots courants des questions, qui n'en désignent jamais le sujet.
-_COURANTS = frozenset(
-    """
-    ans aujourd hui chez comment contre doit doivent entre existe faut font fait moins patient
-    patientes patients peut peuvent personne personnes place plus recommande recommandee
-    recommandees recommandes sans selon soit
-    """.split()
-)
+from documentaliste.probes.sujet import nomme_le_sujet, porte_sur_le_sujet
 
 _OBJETS = (
     r"(?:donn[ée]e|[ée]tude|essai|recommandation|consensus|preuve|[ée]vidence|crit[èe]re|"
@@ -86,26 +68,6 @@ def admet_le_silence(motif: str) -> bool:
     return _EXTRAITS_MUETS.search(motif) is not None
 
 
-def sujet(question: str, raretes: dict[str, float]) -> list[str]:
-    """Termes les plus rares de la question ; un terme inconnu du corpus vient en tête."""
-    termes = [t for t in dict.fromkeys(normaliser(question)) if len(t) > 2 and t not in _COURANTS]
-    termes.sort(key=lambda t: -raretes.get(t, float("inf")))
-    return termes[:TERMES_DU_SUJET]
-
-
-def porte_sur_le_sujet(extrait: str, question: str, raretes: dict[str, float]) -> bool:
-    """Vrai si l'extrait contient assez de termes désignant le sujet de la question."""
-    attendus = {t[:PREFIXE] for t in sujet(question, raretes)}
-    presents = {t[:PREFIXE] for t in normaliser(extrait)}
-    return len(attendus & presents) >= min(TERMES_EXIGES, len(attendus))
-
-
-def nomme_le_sujet(affirmation: str, question: str, raretes: dict[str, float]) -> bool:
-    """Vrai si l'affirmation reprend au moins un terme désignant le sujet de la question."""
-    attendus = {t[:PREFIXE] for t in sujet(question, raretes)}
-    return bool(attendus & {t[:PREFIXE] for t in normaliser(affirmation)})
-
-
 def _extrait_cite(affirmation, passages: list) -> str:  # noqa: ANN001
     """Texte de l'extrait cité, vide quand il ne fait pas partie de ceux fournis."""
     if not 1 <= affirmation.extrait <= len(passages):
@@ -118,28 +80,26 @@ def controler(reponse, passages: list, raretes: dict[str, float]):  # noqa: ANN0
 
     Sans affirmation d'absence, le constat devient une réponse ordinaire. Une affirmation
     d'absence que son extrait ne prouve pas est retirée. Quand le modèle admet le silence des
-    extraits, aucune absence n'est retenue et le reste doit porter sur le sujet. Sans
-    affirmation restante, l'issue est un refus.
+    extraits, l'issue est un refus. De même sans affirmation restante.
     """
     if reponse.nature != "constat_absence":
         return reponse
 
+    if admet_le_silence(reponse.refus):
+        return replace(reponse, affirmations=(), nature="refus")
+
     question = reponse.question
-    muets = admet_le_silence(reponse.refus)
     gardees = []
     constate = False
     for affirmation in reponse.affirmations:
         if parle_des_extraits(affirmation.texte):
             continue
         extrait = _extrait_cite(affirmation, passages)
-        a_propos = porte_sur_le_sujet(extrait, question, raretes)
         if not enonce_une_absence(affirmation.texte):
-            if a_propos or not muets:
-                gardees.append(affirmation)
+            gardees.append(affirmation)
         elif (
-            not muets
-            and a_propos
-            and enonce_une_absence(extrait)
+            enonce_une_absence(extrait)
+            and porte_sur_le_sujet(extrait, question, raretes)
             and nomme_le_sujet(affirmation.texte, question, raretes)
         ):
             gardees.append(affirmation)

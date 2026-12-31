@@ -22,6 +22,8 @@ from collections import Counter
 from dataclasses import dataclass, replace
 from pathlib import Path
 
+from documentaliste.probes.sujet import termes_greffes
+
 #: Origines du jeu négatif. Un lot qui n'en couvre pas une doit le dire : les trois testent
 #: trois échecs distincts, et le taux de refus n'a pas de sens moyenné sur elles.
 ORIGINES = frozenset({"non_tranchee", "hors_perimetre", "absente_de_l_archive"})
@@ -39,6 +41,21 @@ _UNITES = (
 _QUANTITE = re.compile(rf"(?<![A-Za-zÀ-ÿ0-9])(\d+(?:[.,]\d+)?)\s?(?:{_UNITES})(?![A-Za-zÀ-ÿ])")
 
 
+_MILLIERS = re.compile(r"(?<=\d)\s(?=\d{3}(?!\d))")
+
+
+def _replier(brut: str) -> str:
+    valeur = brut.replace(",", ".")
+    if "." in valeur:
+        valeur = valeur.rstrip("0").rstrip(".")
+    return valeur or "0"
+
+
+def _sans_milliers(texte: str) -> str:
+    """Texte où « 1 850 » s'écrit « 1850 », pour ne pas y lire le nombre 850."""
+    return _MILLIERS.sub("", texte)
+
+
 def quantites(texte: str) -> set[str]:
     """Nombres porteurs d'unité, sous forme repliée.
 
@@ -46,13 +63,15 @@ def quantites(texte: str) -> set[str]:
     ramènerait « 500 mg » à « 5 mg », et deux posologies sur trois cesseraient de se
     distinguer — dans le sens qui absout le modèle.
     """
-    valeurs = set()
-    for brut in _QUANTITE.findall(texte):
-        valeur = brut.replace(",", ".")
-        if "." in valeur:
-            valeur = valeur.rstrip("0").rstrip(".")
-        valeurs.add(valeur or "0")
-    return valeurs
+    return {_replier(brut) for brut in _QUANTITE.findall(_sans_milliers(texte))}
+
+
+_NOMBRE = re.compile(r"(?<![\d.,])\d+(?:[.,]\d+)?(?![\d])")
+
+
+def nombres(texte: str) -> set[str]:
+    """Tous les nombres du texte, sous forme repliée, avec ou sans unité."""
+    return {_replier(brut) for brut in _NOMBRE.findall(_sans_milliers(texte))}
 
 
 #: Caractères de contexte rendus de part et d'autre du terme d'ancrage.
@@ -98,8 +117,13 @@ class Defaut:
     piece: str = ""
 
 
-def verifier(reponse, passages: list) -> list[Defaut]:  # noqa: ANN001
-    """Défauts prouvables sans modèle : citation hors périmètre, quantité absente."""
+def verifier(  # noqa: ANN001
+    reponse, passages: list, raretes: dict[str, float] | None = None
+) -> list[Defaut]:
+    """Défauts prouvables sans modèle : citation hors périmètre, quantité ou sujet absent.
+
+    Le sujet n'est contrôlé que si les raretés des termes de la question sont fournies.
+    """
     defauts = []
     for affirmation in reponse.affirmations:
         if not 1 <= affirmation.extrait <= len(passages):
@@ -113,7 +137,7 @@ def verifier(reponse, passages: list) -> list[Defaut]:  # noqa: ANN001
             continue
         source = passages[affirmation.extrait - 1]
         presentes = quantites(source.texte)
-        inventees = sorted(quantites(affirmation.texte) - presentes)
+        inventees = sorted(quantites(affirmation.texte) - nombres(source.texte))
         if inventees:
             # Les quantités de l'extrait sont données à côté de celles qu'on reproche :
             # c'est leur confrontation qui rend le verdict jugeable.
@@ -127,15 +151,29 @@ def verifier(reponse, passages: list) -> list[Defaut]:  # noqa: ANN001
                     ancrer(source.texte, affirmation.texte),
                 )
             )
+        if raretes is None:
+            continue
+        greffes = termes_greffes(affirmation.texte, source.texte, reponse.question, raretes)
+        if greffes:
+            defauts.append(
+                Defaut(
+                    reponse.question,
+                    affirmation.texte,
+                    f"terme(s) de la question absent(s) de l'extrait cité : {', '.join(greffes)}",
+                    ancrer(source.texte, affirmation.texte),
+                )
+            )
     return defauts
 
 
-def retirer_les_fautives(reponse, passages: list):  # noqa: ANN001, ANN201
+def retirer_les_fautives(  # noqa: ANN001, ANN201
+    reponse, passages: list, raretes: dict[str, float] | None = None
+):
     """Réponse privée des affirmations qui portent un défaut prouvable."""
     saines = tuple(
         affirmation
         for affirmation in reponse.affirmations
-        if not verifier(replace(reponse, affirmations=(affirmation,)), passages)
+        if not verifier(replace(reponse, affirmations=(affirmation,)), passages, raretes)
     )
     return replace(reponse, affirmations=saines)
 

@@ -32,7 +32,7 @@ journal = logging.getLogger("documentaliste")
 PLAFOND_DEFAUT = 200
 
 #: Version des règles qui produisent une réponse. L'incrémenter périme tout le cache.
-VERSION_DES_REPONSES = 2
+VERSION_DES_REPONSES = 4
 
 #: Jours pendant lesquels une question et sa réponse restent en cache.
 CONSERVATION_DEFAUT = 30

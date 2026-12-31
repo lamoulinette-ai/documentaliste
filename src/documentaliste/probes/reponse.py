@@ -74,6 +74,9 @@ CONSIGNE = (
     "Une affirmation non fondée est une faute grave.\n"
     "Reprends les nombres — posologies, seuils, grades, années — exactement tels qu'ils "
     "figurent dans l'extrait cité.\n"
+    "Si l'extrait donne le rang d'un traitement ou d'un examen — première intention, deuxième "
+    "intention, en cas d'échec —, écris ce rang dans l'affirmation, et commence par la première "
+    "intention.\n"
     "Réponds uniquement selon le schéma demandé."
 )
 

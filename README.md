@@ -60,17 +60,22 @@ retrouver. **Les deux bornes voyagent donc ensemble, partout où l'une est cité
 
 ### Ce qu'il refuse
 
-Mesuré sur 25 questions neuves, construites pour rester sans réponse dans le corpus : le
-système en refuse **23**. Sans contrôle automatique, le modèle seul en refusait 10. À cet
-effectif, l'intervalle de confiance à 95 % va de 75 à 98 %.
+Mesuré sur 50 questions neuves, règles figées avant la mesure :
 
-Le contrôle est mécanique. Un constat d'absence n'est rendu que si l'extrait cité l'énonce et
-porte sur le sujet de la question ; une affirmation dont la citation ou la quantité est fausse
-est retirée. Sur ces 25 questions et 15 autres, deux constats d'absence ont été rendus, dont un
-à tort. En contrepartie, certains constats justes deviennent des refus.
+| questions | sans contrôle | avec contrôles | intervalle à 95 % |
+| --- | ---: | ---: | ---: |
+| 25 sans réponse dans le corpus, refusées | 9 | **24** | 80 à 99 % |
+| 25 avec réponse attendue, répondues | 20 | **20** | 61 à 91 % |
 
-Ces questions croisent deux sujets sans lien entre eux. Des questions de soignants, plus
-proches du corpus, seraient plus difficiles.
+Les 5 questions refusées à tort le sont faute d'avoir retrouvé le bon passage.
+
+Les contrôles sont mécaniques. Un constat d'absence n'est rendu que si l'extrait cité l'énonce
+et porte sur le sujet de la question. Une affirmation est retirée si son extrait n'existe pas,
+s'il ne porte pas la quantité annoncée, ou s'il ignore un terme distinctif de la question qu'elle
+reprend. En contrepartie, certains constats justes deviennent des refus.
+
+Ce qui n'est pas traité : l'ancienneté des sources. Une recommandation de 2004 peut être rendue
+comme actuelle.
 
 ## Architecture
 
