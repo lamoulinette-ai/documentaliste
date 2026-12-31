@@ -131,7 +131,8 @@ def verifier(  # noqa: ANN001
                 Defaut(
                     reponse.question,
                     affirmation.texte,
-                    f"extrait [{affirmation.extrait}] hors des {len(passages)} fournis",
+                    f"Phrase retirée : elle citait l'extrait [{affirmation.extrait}], "
+                    f"hors des {len(passages)} fournis",
                 )
             )
             continue
@@ -146,8 +147,8 @@ def verifier(  # noqa: ANN001
                 Defaut(
                     reponse.question,
                     affirmation.texte,
-                    f"quantité(s) absente(s) de l'extrait cité : {', '.join(inventees)} "
-                    f"(l'extrait porte : {porte})",
+                    "Phrase retirée : l'extrait qu'elle citait ne donne pas "
+                    f"{', '.join(inventees)} (l'extrait porte : {porte})",
                     ancrer(source.texte, affirmation.texte),
                 )
             )
@@ -159,7 +160,8 @@ def verifier(  # noqa: ANN001
                 Defaut(
                     reponse.question,
                     affirmation.texte,
-                    f"terme(s) de la question absent(s) de l'extrait cité : {', '.join(greffes)}",
+                    "Phrase retirée : l'extrait qu'elle citait ne parle pas de "
+                    + ", ".join(f"« {terme} »" for terme in greffes),
                     ancrer(source.texte, affirmation.texte),
                 )
             )

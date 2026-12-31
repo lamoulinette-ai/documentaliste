@@ -43,7 +43,7 @@ def test_l_affirmation_greffee_est_signalee_et_retiree() -> None:
     ]
     defauts = verifier(reponse, passages, RARETES)
     assert [d.affirmation for d in defauts] == [fautive.texte]
-    assert "sonovue" in defauts[0].motif
+    assert defauts[0].motif.endswith("ne parle pas de « sonovue »")
     assert retirer_les_fautives(reponse, passages, RARETES).affirmations == (juste,)
 
 
